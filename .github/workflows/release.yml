@@ -1,0 +1,60 @@
+name: Build & Release
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    strategy:
+      matrix:
+        include:
+          - os: ubuntu-latest
+            name: Linux
+          - os: windows-latest
+            name: Windows
+          - os: macos-latest
+            name: Mac
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+          cache: maven
+      - name: Build and test
+        run: mvn -B package
+      - name: Rename jar
+        shell: bash
+        run: cp target/DigitalEscapeRoom.jar "DigitalEscapeRoom-${{ matrix.name }}.jar"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: DigitalEscapeRoom-${{ matrix.name }}
+          path: DigitalEscapeRoom-${{ matrix.name }}.jar
+
+  release:
+    needs: build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: dist
+          merge-multiple: true
+      - name: Publish "latest" release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: latest
+          name: Digital Escape Room (latest build)
+          prerelease: false
+          make_latest: true
+          body: |
+            ## How to play
+            1. Install **Java 21** (free): https://adoptium.net
+            2. Download the jar for your computer below (Windows, Mac or Linux).
+            3. Double-click it, or run `java -jar DigitalEscapeRoom-<Your OS>.jar`.
+          files: dist/*.jar
